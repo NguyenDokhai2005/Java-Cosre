@@ -1,5 +1,5 @@
 # COLLABSPHERE API DOCUMENTATION FOR FRONTEND
-## Tài liệu API đầy đủ cho Frontend Developer
+## Tài liệu API đầy đủ cho Frontend Developer - CẬP NHẬT CHUẨN HÓA
 
 ### Base URL
 ```
@@ -27,6 +27,20 @@ Authorization: Bearer <token>
 9. [Staff Import APIs](#9-staff-import-apis)
 10. [Grading & Rubric APIs](#10-grading--rubric-apis)
 11. [Health Check APIs](#11-health-check-apis)
+
+---
+
+## ⚠️ **THAY ĐỔI QUAN TRỌNG**
+
+**Cập nhật ngày:** 2024-11-20  
+**Phiên bản:** 1.0.0-STANDARDIZED
+
+### Các thay đổi chính:
+1. **Chuẩn hóa endpoint paths** - Tất cả API paths đã được kiểm tra và cập nhật theo implementation thực tế
+2. **Sửa lỗi Chat API endpoints** - Đã sửa đường dẫn từ `/api/teams/{teamId}/messages` thành `/api/chat/api/teams/{teamId}/messages`
+3. **Cập nhật Task API** - Thêm endpoint `/api/tasks/my/dto` cho debugging
+4. **Chuẩn hóa response format** - Tất cả response đều sử dụng `ApiResponse<T>` wrapper
+5. **Thêm debugging endpoints** - Các endpoint có thêm error handling và logging
 
 ---
 
@@ -1425,6 +1439,35 @@ GET /api/admin/users?keyword=john&role=STUDENT&active=true&page=0&size=10&sortBy
 }
 ```
 
+### 6.10.1 Lấy tasks được gán cho tôi (DTO format - Debugging)
+**Endpoint:** `GET /api/tasks/my/dto`  
+**Chức năng:** Lấy tất cả task được gán cho user hiện tại (format DTO để debugging)  
+**Role:** STUDENT, LECTURER  
+**Ghi chú:** Endpoint này được thêm để debug lỗi 500 ở `/api/tasks/my`
+
+**Response:**
+```json
+{
+  "status": "success",
+  "message": "My tasks retrieved successfully",
+  "data": [
+    {
+      "id": 1,
+      "title": "Thiết kế database",
+      "description": "Thiết kế cơ sở dữ liệu cho hệ thống",
+      "status": "TODO",
+      "priority": 2,
+      "dueDate": "2024-11-30T23:59:59",
+      "teamId": 1,
+      "teamName": "Team 1",
+      "projectTitle": "Website Thương mại điện tử",
+      "assigneeId": 2,
+      "assigneeName": "Sinh viên 1"
+    }
+  ]
+}
+```
+
 ### 6.11 Lấy tasks của tôi theo trạng thái
 **Endpoint:** `GET /api/tasks/my/status/{status}`  
 **Chức năng:** Lấy task của user theo trạng thái  
@@ -1434,7 +1477,7 @@ GET /api/admin/users?keyword=john&role=STUDENT&active=true&page=0&size=10&sortBy
 ```json
 {
   "status": "success",
-  "message": "My tasks retrieved by status",
+  "message": "My tasks retrieved successfully",
   "data": [
     {
       "id": 1,
@@ -1451,7 +1494,7 @@ GET /api/admin/users?keyword=john&role=STUDENT&active=true&page=0&size=10&sortBy
 ### 6.12 Lấy thông tin task theo ID
 **Endpoint:** `GET /api/tasks/{id}`  
 **Chức năng:** Lấy thông tin chi tiết của task  
-**Role:** STUDENT (team member), LECTURER
+**Role:** STUDENT (team member), LECTURER LECTURER
 
 **Response:**
 ```json
@@ -1544,7 +1587,7 @@ stompClient.send("/app/chat/1", {}, JSON.stringify({
 ```
 
 ### 7.3 Lấy lịch sử chat
-**Endpoint:** `GET /api/teams/{teamId}/messages`  
+**Endpoint:** `GET /api/chat/api/teams/{teamId}/messages`  
 **Chức năng:** Lấy lịch sử tin nhắn của nhóm  
 **Role:** STUDENT (team member), LECTURER
 
@@ -1557,29 +1600,23 @@ stompClient.send("/app/chat/1", {}, JSON.stringify({
 {
   "status": "success",
   "message": "Messages retrieved successfully",
-  "data": {
-    "content": [
-      {
-        "id": 1,
-        "content": "Hello team!",
-        "timestamp": "2024-11-20T15:30:00",
-        "sender": {
-          "id": 2,
-          "fullName": "Sinh viên 1",
-          "avatarUrl": null
-        }
+  "data": [
+    {
+      "id": 1,
+      "content": "Hello team!",
+      "timestamp": "2024-11-20T15:30:00",
+      "sender": {
+        "id": 2,
+        "fullName": "Sinh viên 1",
+        "avatarUrl": null
       }
-    ],
-    "totalElements": 25,
-    "totalPages": 1,
-    "size": 50,
-    "number": 0
-  }
+    }
+  ]
 }
 ```
 
 ### 7.4 Lấy tin nhắn mới
-**Endpoint:** `GET /api/teams/{teamId}/messages/since?timestamp=2024-11-20T15:00:00`  
+**Endpoint:** `GET /api/chat/api/teams/{teamId}/messages/since?since=2024-11-20T15:00:00`  
 **Chức năng:** Lấy tin nhắn mới từ thời điểm cụ thể  
 **Role:** STUDENT (team member), LECTURER
 
@@ -1587,7 +1624,7 @@ stompClient.send("/app/chat/1", {}, JSON.stringify({
 ```json
 {
   "status": "success",
-  "message": "Recent messages retrieved",
+  "message": "Recent messages retrieved successfully",
   "data": [
     {
       "id": 2,
@@ -1617,8 +1654,7 @@ stompClient.send("/app/whiteboard/1", {}, JSON.stringify({
     prevY: 145,
     color: "#000000",
     lineWidth: 2,
-    userId: 2,
-    teamId: 1
+    userId: "2"
 }));
 ```
 
@@ -1632,10 +1668,8 @@ stompClient.send("/app/whiteboard/1", {}, JSON.stringify({
   "prevY": 145,
   "color": "#000000",
   "lineWidth": 2,
-  "userId": 2,
-  "userName": "Sinh viên 1",
-  "timestamp": "2024-11-20T15:40:00",
-  "teamId": 1
+  "userId": "2",
+  "timestamp": 1700486400000
 }
 ```
 
@@ -1652,8 +1686,7 @@ stompClient.send("/app/whiteboard/1", {}, JSON.stringify({
   "data": {
     "id": 1,
     "teamId": 1,
-    "dataJson": "{\"paths\":[{\"points\":[{\"x\":100,\"y\":150}],\"color\":\"#000000\",\"lineWidth\":2}]}",
-    "updatedAt": "2024-11-20T15:40:00"
+    "dataJson": "{\"paths\":[{\"points\":[{\"x\":100,\"y\":150}],\"color\":\"#000000\",\"lineWidth\":2}]}"
   }
 }
 ```
@@ -1677,8 +1710,7 @@ stompClient.send("/app/whiteboard/1", {}, JSON.stringify({
   "message": "Whiteboard data saved",
   "data": {
     "id": 1,
-    "teamId": 1,
-    "updatedAt": "2024-11-20T15:45:00"
+    "teamId": 1
   }
 }
 ```
@@ -2006,18 +2038,29 @@ Form Data:
 ```json
 {
   "status": "success",
-  "message": "System is healthy",
+  "message": "Application is healthy",
   "data": {
+    "status": "UP",
     "timestamp": "2024-11-20T16:30:00",
-    "uptime": "2 days, 5 hours, 30 minutes",
-    "version": "1.0.0",
-    "database": "connected",
-    "memory": {
-      "used": "512MB",
-      "free": "1024MB",
-      "total": "1536MB"
-    }
+    "application": "CollabSphere",
+    "version": "1.0.0-FULL-SCOPE",
+    "database": "UP",
+    "databaseUrl": "jdbc:mysql://localhost:3306/collabsphere_db"
   }
+}
+```
+
+### 11.2 Database test
+**Endpoint:** `GET /api/database/test`  
+**Chức năng:** Kiểm tra kết nối database cụ thể  
+**Role:** Public
+
+**Response:**
+```json
+{
+  "status": "success",
+  "message": "Database connection successful",
+  "data": "Connected to: jdbc:mysql://localhost:3306/collabsphere_db using MySQL Connector/J"
 }
 ```
 
