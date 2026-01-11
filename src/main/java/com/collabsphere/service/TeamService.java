@@ -108,14 +108,17 @@ public class TeamService {
         return teams;
     }
 
+    @Transactional(readOnly = true)
     public List<Team> getTeamsByProject(Long projectId) {
         return teamRepository.findByProjectId(projectId);
     }
 
+    @Transactional(readOnly = true)
     public List<Team> getTeamsByUser(Long userId) {
         return teamRepository.findByMemberId(userId);
     }
 
+    @Transactional(readOnly = true)
     public Optional<Team> getTeamById(Long id) {
         return teamRepository.findById(id);
     }

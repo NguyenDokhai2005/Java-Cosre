@@ -1,0 +1,130 @@
+version: "3.8"
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: collabsphere-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: collabsphere_db
+      MYSQL_USER: collabsphere
+      MYSQL_PASSWORD: collabsphere123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./Test/load-comprehensive-test-data.sql:/docker-entrypoint-initdb.d/01-load-test-data.sql
+      - ./Test/01-users-test-data.sql:/docker-entrypoint-initdb.d/02-users.sql
+      - ./Test/02-lecturers-test-data.sql:/docker-entrypoint-initdb.d/03-lecturers.sql
+      - ./Test/03-students-test-data.sql:/docker-entrypoint-initdb.d/04-students.sql
+      - ./Test/04-more-students-test-data.sql:/docker-entrypoint-initdb.d/05-more-students.sql
+      - ./Test/05-classrooms-test-data.sql:/docker-entrypoint-initdb.d/06-classrooms.sql
+      - ./Test/06-classroom-students-test-data.sql:/docker-entrypoint-initdb.d/07-classroom-students.sql
+      - ./Test/07-projects-test-data.sql:/docker-entrypoint-initdb.d/08-projects.sql
+      - ./Test/08-milestones-teams-test-data.sql:/docker-entrypoint-initdb.d/09-milestones-teams.sql
+      - ./Test/09-tasks-test-data.sql:/docker-entrypoint-initdb.d/10-tasks.sql
+      - ./Test/10-rubrics-submissions-test-data.sql:/docker-entrypoint-initdb.d/11-rubrics-submissions.sql
+      - ./Test/11-messages-whiteboard-test-data.sql:/docker-entrypoint-initdb.d/12-messages-whiteboard.sql
+    networks:
+      - collabsphere-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # CollabSphere Backend Application
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: collabsphere-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # Database Configuration
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/collabsphere_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: collabsphere
+      SPRING_DATASOURCE_PASSWORD: collabsphere123
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
+
+      # JPA Configuration
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: true
+      SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: org.hibernate.dialect.MySQL8Dialect
+
+      # JWT Configuration
+      JWT_SECRET: CollabSphereDockerSecretKeyForJWTTokenGeneration2024ThisIsAVeryLongSecretKeyThatMeetsTheHS512Requirements
+      JWT_EXPIRATION: 86400000
+
+      # CORS Configuration
+      CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+      CORS_ALLOWED_METHODS: GET,POST,PUT,DELETE,OPTIONS
+      CORS_ALLOWED_HEADERS: "*"
+      CORS_ALLOW_CREDENTIALS: true
+
+      # WebSocket Configuration
+      WEBSOCKET_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+
+      # File Upload Configuration
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 10MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 10MB
+
+      # Logging Configuration
+      LOGGING_LEVEL_COM_COLLABSPHERE: INFO
+      LOGGING_PATTERN_CONSOLE: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+
+      # Server Configuration
+      SERVER_PORT: 8080
+      SERVER_SERVLET_CONTEXT_PATH: /api
+    ports:
+      - "8080:8080"
+    volumes:
+      - backend_uploads:/app/uploads
+    networks:
+      - collabsphere-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--no-verbose",
+          "--tries=1",
+          "--spider",
+          "http://localhost:8080/api/health",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # phpMyAdmin for database management (optional)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: collabsphere-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: collabsphere
+      PMA_PASSWORD: collabsphere123
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "8081:80"
+    networks:
+      - collabsphere-network
+
+volumes:
+  mysql_data:
+    driver: local
+  backend_uploads:
+    driver: local
+
+networks:
+  collabsphere-network:
+    driver: bridge

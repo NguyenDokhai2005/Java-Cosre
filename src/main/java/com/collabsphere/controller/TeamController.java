@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -46,36 +47,52 @@ public class TeamController {
     }
 
     @GetMapping("/project/{projectId}")
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Team>>> getTeamsByProject(@PathVariable Long projectId) {
         try {
             List<Team> teams = teamService.getTeamsByProject(projectId);
             return ResponseEntity.ok(ApiResponse.success("Teams retrieved successfully", teams));
         } catch (Exception e) {
-            return ResponseEntity.badRequest()
+            e.printStackTrace(); // Add logging for debugging
+            return ResponseEntity.status(500)
                 .body(ApiResponse.error("Failed to get teams: " + e.getMessage()));
         }
     }
 
     @GetMapping("/my")
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Team>>> getMyTeams(Authentication authentication) {
         try {
+            if (authentication == null || authentication.getPrincipal() == null) {
+                return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Authentication required"));
+            }
+            
             UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+            if (userPrincipal.getId() == null) {
+                return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("User ID not found"));
+            }
+            
             List<Team> teams = teamService.getTeamsByUser(userPrincipal.getId());
             return ResponseEntity.ok(ApiResponse.success("Teams retrieved successfully", teams));
         } catch (Exception e) {
-            return ResponseEntity.badRequest()
+            e.printStackTrace(); // Add logging for debugging
+            return ResponseEntity.status(500)
                 .body(ApiResponse.error("Failed to get teams: " + e.getMessage()));
         }
     }
 
     @GetMapping("/{id}")
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<Team>> getTeamById(@PathVariable Long id) {
         try {
             Team team = teamService.getTeamById(id)
                 .orElseThrow(() -> new RuntimeException("Team not found"));
             return ResponseEntity.ok(ApiResponse.success("Team retrieved successfully", team));
         } catch (Exception e) {
-            return ResponseEntity.badRequest()
+            e.printStackTrace(); // Add logging for debugging
+            return ResponseEntity.status(500)
                 .body(ApiResponse.error("Failed to get team: " + e.getMessage()));
         }
     }

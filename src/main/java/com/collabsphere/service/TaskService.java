@@ -3,6 +3,7 @@ package com.collabsphere.service;
 import com.collabsphere.dto.AssignTaskRequest;
 import com.collabsphere.dto.CreateTaskRequest;
 import com.collabsphere.dto.KanbanBoardResponse;
+import com.collabsphere.dto.TaskDTO;
 import com.collabsphere.dto.UpdateTaskStatusRequest;
 import com.collabsphere.entity.Task;
 import com.collabsphere.entity.Team;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -112,6 +114,7 @@ public class TaskService {
         return taskRepository.save(task);
     }
 
+    @Transactional(readOnly = true)
     public List<Task> getTasksByTeam(Long teamId, User user) {
         Team team = teamRepository.findById(teamId)
             .orElseThrow(() -> new RuntimeException("Team not found"));
@@ -125,6 +128,7 @@ public class TaskService {
         return taskRepository.findByTeamIdOrderByPriorityDesc(teamId);
     }
 
+    @Transactional(readOnly = true)
     public List<Task> getTasksByTeamAndStatus(Long teamId, TaskStatus status, User user) {
         Team team = teamRepository.findById(teamId)
             .orElseThrow(() -> new RuntimeException("Team not found"));
@@ -138,14 +142,82 @@ public class TaskService {
         return taskRepository.findByTeamIdAndStatus(teamId, status);
     }
 
+    @Transactional(readOnly = true)
     public List<Task> getMyTasks(User user) {
-        return taskRepository.findByAssigneeId(user.getId());
+        try {
+            System.out.println("=== DEBUG: getMyTasks START ===");
+            System.out.println("User ID: " + user.getId());
+            
+            // Use simple query first
+            List<Task> tasks = taskRepository.findByAssigneeIdSimple(user.getId());
+            System.out.println("Simple query returned " + tasks.size() + " tasks");
+            
+            System.out.println("=== DEBUG: getMyTasks SUCCESS ===");
+            return tasks;
+            
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: getMyTasks ERROR ===");
+            System.out.println("Error: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
+        }
     }
 
+    @Transactional(readOnly = true)
+    public List<TaskDTO> getMyTasksAsDTO(User user) {
+        try {
+            System.out.println("=== DEBUG: getMyTasksAsDTO START ===");
+            
+            // Use simple query to avoid FETCH JOIN issues
+            List<Task> tasks = taskRepository.findByAssigneeIdSimple(user.getId());
+            System.out.println("Found " + tasks.size() + " tasks");
+            
+            List<TaskDTO> taskDTOs = new ArrayList<>();
+            for (Task task : tasks) {
+                System.out.println("Processing task: " + task.getId());
+                
+                TaskDTO dto = new TaskDTO();
+                dto.setId(task.getId());
+                dto.setTitle(task.getTitle());
+                dto.setDescription(task.getDescription());
+                dto.setStatus(task.getStatus());
+                dto.setPriority(task.getPriority());
+                dto.setDueDate(task.getDueDate());
+                
+                // Safely access team info
+                if (task.getTeam() != null) {
+                    dto.setTeamId(task.getTeam().getId());
+                    dto.setTeamName(task.getTeam().getName());
+                }
+                
+                // Safely access assignee info
+                if (task.getAssignee() != null) {
+                    dto.setAssigneeId(task.getAssignee().getId());
+                    dto.setAssigneeName(task.getAssignee().getFullName());
+                    dto.setAssigneeEmail(task.getAssignee().getEmail());
+                }
+                
+                taskDTOs.add(dto);
+                System.out.println("Added DTO for task: " + task.getId());
+            }
+            
+            System.out.println("=== DEBUG: getMyTasksAsDTO SUCCESS ===");
+            return taskDTOs;
+            
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: getMyTasksAsDTO ERROR ===");
+            System.out.println("Error: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
+        }
+    }
+
+    @Transactional(readOnly = true)
     public List<Task> getMyTasksByStatus(User user, TaskStatus status) {
         return taskRepository.findByAssigneeIdAndStatus(user.getId(), status);
     }
 
+    @Transactional(readOnly = true)
     public Optional<Task> getTaskById(Long taskId, User user) {
         Optional<Task> taskOpt = taskRepository.findById(taskId);
         
@@ -161,6 +233,7 @@ public class TaskService {
         return taskOpt;
     }
 
+    @Transactional(readOnly = true)
     public List<Task> getOverdueTasks(Long teamId, User user) {
         Team team = teamRepository.findById(teamId)
             .orElseThrow(() -> new RuntimeException("Team not found"));
@@ -217,6 +290,7 @@ public class TaskService {
         taskRepository.delete(task);
     }
 
+    @Transactional(readOnly = true)
     public KanbanBoardResponse getKanbanBoard(Long teamId, User user) {
         Team team = teamRepository.findById(teamId)
             .orElseThrow(() -> new RuntimeException("Team not found"));

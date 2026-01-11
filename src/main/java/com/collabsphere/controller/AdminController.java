@@ -3,11 +3,13 @@ package com.collabsphere.controller;
 import com.collabsphere.dto.AddStudentRequest;
 import com.collabsphere.dto.ApiResponse;
 import com.collabsphere.dto.CreateClassRequest;
+import com.collabsphere.dto.CreateStaffRequest;
 import com.collabsphere.entity.ClassRoom;
 import com.collabsphere.entity.User;
 import com.collabsphere.repository.UserRepository;
 import com.collabsphere.security.UserPrincipal;
 import com.collabsphere.service.ClassRoomService;
+import com.collabsphere.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +29,9 @@ public class AdminController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private UserService userService;
 
     @PostMapping("/classes")
     public ResponseEntity<ApiResponse<ClassRoom>> createClass(
@@ -107,6 +112,22 @@ public class AdminController {
         } catch (Exception e) {
             return ResponseEntity.badRequest()
                 .body(ApiResponse.error("Failed to get classroom: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Tạo tài khoản STAFF mới
+     * Chỉ ADMIN mới có quyền tạo tài khoản STAFF
+     */
+    @PostMapping("/staff")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<User>> createStaff(@Valid @RequestBody CreateStaffRequest request) {
+        try {
+            User staff = userService.createStaffUser(request);
+            return ResponseEntity.ok(ApiResponse.success("Tạo tài khoản STAFF thành công", staff));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                .body(ApiResponse.error("Lỗi tạo tài khoản STAFF: " + e.getMessage()));
         }
     }
 }
