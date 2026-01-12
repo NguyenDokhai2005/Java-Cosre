@@ -670,6 +670,103 @@ GET /api/admin/users?keyword=john&role=STUDENT&active=true&page=0&size=10&sortBy
 }
 ```
 
+### 3.7 Lấy tất cả lớp học (ADMIN only)
+**Endpoint:** `GET /admin/classes/all`  
+**Chức năng:** Lấy danh sách tất cả lớp học trong hệ thống  
+**Role:** ADMIN
+
+**Response:**
+```json
+{
+  "status": "success",
+  "message": "All classrooms retrieved successfully",
+  "data": [
+    {
+      "id": 1,
+      "name": "Lập trình Web",
+      "code": "IT4409",
+      "lecturer": {
+        "id": 1,
+        "fullName": "GS. Nguyễn Văn C",
+        "email": "lecturer@example.com"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Cơ sở dữ liệu",
+      "code": "IT3090",
+      "lecturer": {
+        "id": 2,
+        "fullName": "TS. Trần Văn D",
+        "email": "lecturer2@example.com"
+      }
+    }
+  ]
+}
+```
+
+### 3.8 Lấy tất cả lớp học với thông tin chi tiết (ADMIN only)
+**Endpoint:** `GET /admin/classes/all/details`  
+**Chức năng:** Lấy danh sách tất cả lớp học với thông tin lecturer và students  
+**Role:** ADMIN
+
+**Response:**
+```json
+{
+  "status": "success",
+  "message": "All classrooms with details retrieved successfully",
+  "data": [
+    {
+      "id": 1,
+      "name": "Lập trình Web",
+      "code": "IT4409",
+      "lecturer": {
+        "id": 1,
+        "fullName": "GS. Nguyễn Văn C",
+        "email": "lecturer@example.com"
+      },
+      "students": [
+        {
+          "id": 2,
+          "fullName": "Sinh viên 1",
+          "email": "student1@example.com"
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 3.9 Lấy tất cả lớp học (DTO format - Debugging)
+**Endpoint:** `GET /admin/classes/all/dto`  
+**Chức năng:** Lấy danh sách tất cả lớp học dưới dạng DTO (cho debugging)  
+**Role:** ADMIN
+
+**Response:**
+```json
+{
+  "status": "success",
+  "message": "All classrooms retrieved successfully",
+  "data": [
+    {
+      "id": 1,
+      "name": "Lập trình Web",
+      "code": "IT4409",
+      "lecturerId": 1,
+      "lecturerName": "GS. Nguyễn Văn C",
+      "lecturerEmail": "lecturer@example.com",
+      "students": [
+        {
+          "id": 2,
+          "fullName": "Sinh viên 1",
+          "email": "student1@example.com"
+        }
+      ]
+    }
+  ]
+}
+```
+
 ---
 
 ## 4. PROJECT MANAGEMENT APIs

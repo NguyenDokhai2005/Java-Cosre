@@ -51,7 +51,9 @@ CREATE TABLE users (
     role ENUM(
         'ADMIN',
         'LECTURER',
-        'STUDENT'
+        'STUDENT',
+        'STAFF',
+        'HEAD_DEPARTMENT'
     ) NOT NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

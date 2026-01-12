@@ -2,6 +2,7 @@ package com.collabsphere.service;
 
 import com.collabsphere.dto.CreateMilestoneRequest;
 import com.collabsphere.dto.CreateProjectRequest;
+import com.collabsphere.dto.ProjectDTO;
 import com.collabsphere.entity.ClassRoom;
 import com.collabsphere.entity.Milestone;
 import com.collabsphere.entity.Project;
@@ -58,22 +59,53 @@ public class ProjectService {
         return projectRepository.save(project);
     }
 
+    @Transactional(readOnly = true)
     public List<Project> getProjectsByClassroom(Long classroomId) {
         return projectRepository.findByClassRoomId(classroomId);
     }
 
+    @Transactional(readOnly = true)
     public List<Project> getProjectsByLecturer(User lecturer) {
-        return projectRepository.findByLecturerId(lecturer.getId());
+        System.out.println("=== DEBUG: ProjectService.getProjectsByLecturer START ===");
+        System.out.println("Lecturer ID: " + lecturer.getId());
+        System.out.println("Lecturer Email: " + lecturer.getEmail());
+        
+        try {
+            List<Project> projects = projectRepository.findByLecturerId(lecturer.getId());
+            System.out.println("Found " + projects.size() + " projects");
+            
+            // Test accessing lazy properties to ensure they're loaded
+            for (Project project : projects) {
+                System.out.println("Project: " + project.getTitle());
+                if (project.getClassRoom() != null) {
+                    System.out.println("  ClassRoom: " + project.getClassRoom().getName());
+                    if (project.getClassRoom().getLecturer() != null) {
+                        System.out.println("  Lecturer: " + project.getClassRoom().getLecturer().getFullName());
+                    }
+                }
+            }
+            
+            System.out.println("=== DEBUG: ProjectService.getProjectsByLecturer SUCCESS ===");
+            return projects;
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: ProjectService.getProjectsByLecturer ERROR ===");
+            System.out.println("Error: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
+        }
     }
 
+    @Transactional(readOnly = true)
     public Optional<Project> getProjectById(Long id) {
         return projectRepository.findById(id);
     }
 
+    @Transactional(readOnly = true)
     public List<Project> getPendingProjects() {
         return projectRepository.findByStatus(ProjectStatus.PENDING);
     }
     
+    @Transactional(readOnly = true)
     public List<Project> getApprovedProjects() {
         return projectRepository.findByStatus(ProjectStatus.APPROVED);
     }
@@ -147,8 +179,33 @@ public class ProjectService {
         return milestoneRepository.findByProjectId(projectId);
     }
 
+    @Transactional(readOnly = true)
     public List<Project> getActiveProjects(Long classroomId) {
         return projectRepository.findActiveProjectsByClassroom(classroomId, LocalDateTime.now());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProjectDTO> getProjectsByLecturerAsDTO(User lecturer) {
+        System.out.println("=== DEBUG: ProjectService.getProjectsByLecturerAsDTO START ===");
+        System.out.println("Lecturer ID: " + lecturer.getId());
+        
+        try {
+            List<Project> projects = projectRepository.findByLecturerId(lecturer.getId());
+            System.out.println("Found " + projects.size() + " projects");
+            
+            List<ProjectDTO> projectDTOs = projects.stream()
+                .map(ProjectDTO::new)
+                .toList();
+            
+            System.out.println("Converted to " + projectDTOs.size() + " DTOs");
+            System.out.println("=== DEBUG: ProjectService.getProjectsByLecturerAsDTO SUCCESS ===");
+            return projectDTOs;
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: ProjectService.getProjectsByLecturerAsDTO ERROR ===");
+            System.out.println("Error: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
+        }
     }
 
     public List<Milestone> getUpcomingMilestones(Long projectId) {

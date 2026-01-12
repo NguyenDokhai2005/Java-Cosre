@@ -2,6 +2,7 @@ package com.collabsphere.controller;
 
 import com.collabsphere.dto.AddStudentRequest;
 import com.collabsphere.dto.ApiResponse;
+import com.collabsphere.dto.ClassRoomDTO;
 import com.collabsphere.dto.CreateClassRequest;
 import com.collabsphere.dto.CreateStaffRequest;
 import com.collabsphere.entity.ClassRoom;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -64,6 +66,7 @@ public class AdminController {
     }
 
     @GetMapping("/classes")
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<ClassRoom>>> getMyClasses(Authentication authentication) {
         try {
             UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
@@ -78,14 +81,50 @@ public class AdminController {
         }
     }
 
-    @GetMapping("/classes/{id}")
-    public ResponseEntity<ApiResponse<ClassRoom>> getClassById(@PathVariable Long id) {
+    @GetMapping("/classes/{id}/dto")
+    @Transactional(readOnly = true)
+    public ResponseEntity<ApiResponse<ClassRoomDTO>> getClassByIdAsDTO(@PathVariable Long id) {
         try {
-            ClassRoom classRoom = classRoomService.getClassRoomById(id)
-                .orElseThrow(() -> new RuntimeException("Classroom not found"));
+            System.out.println("=== DEBUG: AdminController.getClassByIdAsDTO START ===");
+            System.out.println("ClassRoom ID: " + id);
+            
+            ClassRoomDTO classRoom = classRoomService.getClassRoomByIdAsDTO(id);
+            if (classRoom == null) {
+                return ResponseEntity.notFound().build();
+            }
+            
+            System.out.println("ClassRoom DTO retrieved successfully: " + classRoom.getName());
+            System.out.println("=== DEBUG: AdminController.getClassByIdAsDTO SUCCESS ===");
+            
             return ResponseEntity.ok(ApiResponse.success("Classroom retrieved successfully", classRoom));
         } catch (Exception e) {
-            return ResponseEntity.badRequest()
+            System.out.println("=== DEBUG: AdminController.getClassByIdAsDTO ERROR ===");
+            e.printStackTrace();
+            return ResponseEntity.status(500)
+                .body(ApiResponse.error("Failed to get classroom: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/classes/{id}")
+    @Transactional(readOnly = true)
+    public ResponseEntity<ApiResponse<ClassRoom>> getClassById(@PathVariable Long id) {
+        try {
+            System.out.println("=== DEBUG: AdminController.getClassById START ===");
+            System.out.println("ClassRoom ID: " + id);
+            
+            ClassRoom classRoom = classRoomService.getClassRoomById(id)
+                .orElseThrow(() -> new RuntimeException("Classroom not found"));
+            
+            System.out.println("ClassRoom retrieved successfully: " + classRoom.getName());
+            System.out.println("=== DEBUG: AdminController.getClassById SUCCESS ===");
+            
+            return ResponseEntity.ok(ApiResponse.success("Classroom retrieved successfully", classRoom));
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: AdminController.getClassById ERROR ===");
+            System.out.println("Error type: " + e.getClass().getSimpleName());
+            System.out.println("Error message: " + e.getMessage());
+            e.printStackTrace();
+            return ResponseEntity.status(500)
                 .body(ApiResponse.error("Failed to get classroom: " + e.getMessage()));
         }
     }
@@ -104,6 +143,7 @@ public class AdminController {
     }
 
     @GetMapping("/classes/code/{code}")
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<ClassRoom>> getClassByCode(@PathVariable String code) {
         try {
             ClassRoom classRoom = classRoomService.getClassRoomByCode(code)
@@ -112,6 +152,83 @@ public class AdminController {
         } catch (Exception e) {
             return ResponseEntity.badRequest()
                 .body(ApiResponse.error("Failed to get classroom: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Lấy tất cả lớp học trong hệ thống (chỉ ADMIN)
+     * Trả về danh sách lớp học với thông tin lecturer
+     */
+    @GetMapping("/classes/all")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<ApiResponse<List<ClassRoom>>> getAllClasses() {
+        try {
+            System.out.println("=== DEBUG: AdminController.getAllClasses START ===");
+            
+            List<ClassRoom> classRooms = classRoomService.getAllClassRooms();
+            
+            System.out.println("Retrieved " + classRooms.size() + " classrooms successfully");
+            System.out.println("=== DEBUG: AdminController.getAllClasses SUCCESS ===");
+            
+            return ResponseEntity.ok(ApiResponse.success("All classrooms retrieved successfully", classRooms));
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: AdminController.getAllClasses ERROR ===");
+            System.out.println("Error type: " + e.getClass().getSimpleName());
+            System.out.println("Error message: " + e.getMessage());
+            e.printStackTrace();
+            return ResponseEntity.status(500)
+                .body(ApiResponse.error("Failed to get all classrooms: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Lấy tất cả lớp học với thông tin chi tiết (lecturer + students) - chỉ ADMIN
+     */
+    @GetMapping("/classes/all/details")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<ApiResponse<List<ClassRoom>>> getAllClassesWithDetails() {
+        try {
+            System.out.println("=== DEBUG: AdminController.getAllClassesWithDetails START ===");
+            
+            List<ClassRoom> classRooms = classRoomService.getAllClassRoomsWithDetails();
+            
+            System.out.println("Retrieved " + classRooms.size() + " classrooms with details successfully");
+            System.out.println("=== DEBUG: AdminController.getAllClassesWithDetails SUCCESS ===");
+            
+            return ResponseEntity.ok(ApiResponse.success("All classrooms with details retrieved successfully", classRooms));
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: AdminController.getAllClassesWithDetails ERROR ===");
+            System.out.println("Error type: " + e.getClass().getSimpleName());
+            System.out.println("Error message: " + e.getMessage());
+            e.printStackTrace();
+            return ResponseEntity.status(500)
+                .body(ApiResponse.error("Failed to get all classrooms with details: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Lấy tất cả lớp học dưới dạng DTO (debugging) - chỉ ADMIN
+     */
+    @GetMapping("/classes/all/dto")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<ApiResponse<List<ClassRoomDTO>>> getAllClassesAsDTO() {
+        try {
+            System.out.println("=== DEBUG: AdminController.getAllClassesAsDTO START ===");
+            
+            List<ClassRoomDTO> classRooms = classRoomService.getAllClassRoomsAsDTO();
+            
+            System.out.println("Retrieved " + classRooms.size() + " classroom DTOs successfully");
+            System.out.println("=== DEBUG: AdminController.getAllClassesAsDTO SUCCESS ===");
+            
+            return ResponseEntity.ok(ApiResponse.success("All classrooms retrieved successfully", classRooms));
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: AdminController.getAllClassesAsDTO ERROR ===");
+            e.printStackTrace();
+            return ResponseEntity.status(500)
+                .body(ApiResponse.error("Failed to get all classrooms: " + e.getMessage()));
         }
     }
 
