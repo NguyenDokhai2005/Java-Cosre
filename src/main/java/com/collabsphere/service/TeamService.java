@@ -1,6 +1,7 @@
 package com.collabsphere.service;
 
 import com.collabsphere.dto.AutoGenerateTeamsRequest;
+import com.collabsphere.dto.TeamDTO;
 import com.collabsphere.entity.Project;
 import com.collabsphere.entity.Team;
 import com.collabsphere.entity.User;
@@ -120,43 +121,106 @@ public class TeamService {
 
     @Transactional(readOnly = true)
     public Optional<Team> getTeamById(Long id) {
-        return teamRepository.findById(id);
+        System.out.println("=== DEBUG: TeamService.getTeamById START ===");
+        System.out.println("Team ID: " + id);
+        
+        try {
+            Optional<Team> team = teamRepository.findByIdWithDetails(id);
+            
+            if (team.isPresent()) {
+                System.out.println("Team found: " + team.get().getName());
+                System.out.println("Members count: " + team.get().getMembers().size());
+                if (team.get().getProject() != null) {
+                    System.out.println("Project: " + team.get().getProject().getTitle());
+                }
+            } else {
+                System.out.println("Team not found");
+            }
+            
+            System.out.println("=== DEBUG: TeamService.getTeamById SUCCESS ===");
+            return team;
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: TeamService.getTeamById ERROR ===");
+            System.out.println("Error: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
+        }
     }
 
     public Team addMemberToTeam(Long teamId, Long userId) {
-        Team team = teamRepository.findById(teamId)
-            .orElseThrow(() -> new RuntimeException("Team not found"));
+        System.out.println("=== DEBUG: TeamService.addMemberToTeam START ===");
+        System.out.println("Team ID: " + teamId + ", User ID: " + userId);
+        
+        try {
+            Team team = teamRepository.findByIdWithFullDetails(teamId)
+                .orElseThrow(() -> new RuntimeException("Team not found"));
+            
+            System.out.println("Team found: " + team.getName());
+            System.out.println("Current members count: " + team.getMembers().size());
 
-        // Find user in the same classroom
-        Set<User> classroomStudents = team.getProject().getClassRoom().getStudents();
-        User user = classroomStudents.stream()
-            .filter(s -> s.getId().equals(userId))
-            .findFirst()
-            .orElseThrow(() -> new RuntimeException("User not found in this classroom"));
+            // Find user in the same classroom
+            Set<User> classroomStudents = team.getProject().getClassRoom().getStudents();
+            System.out.println("Classroom students count: " + classroomStudents.size());
+            
+            User user = classroomStudents.stream()
+                .filter(s -> s.getId().equals(userId))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("User not found in this classroom"));
 
-        if (team.getMembers().contains(user)) {
-            throw new RuntimeException("User is already a member of this team");
+            System.out.println("User found: " + user.getFullName());
+
+            if (team.getMembers().contains(user)) {
+                throw new RuntimeException("User is already a member of this team");
+            }
+
+            team.getMembers().add(user);
+            user.getTeams().add(team);
+
+            Team savedTeam = teamRepository.save(team);
+            System.out.println("Team saved with " + savedTeam.getMembers().size() + " members");
+            System.out.println("=== DEBUG: TeamService.addMemberToTeam SUCCESS ===");
+            
+            return savedTeam;
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: TeamService.addMemberToTeam ERROR ===");
+            System.out.println("Error: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
         }
-
-        team.getMembers().add(user);
-        user.getTeams().add(team);
-
-        return teamRepository.save(team);
     }
 
     public Team removeMemberFromTeam(Long teamId, Long userId) {
-        Team team = teamRepository.findById(teamId)
-            .orElseThrow(() -> new RuntimeException("Team not found"));
+        System.out.println("=== DEBUG: TeamService.removeMemberFromTeam START ===");
+        System.out.println("Team ID: " + teamId + ", User ID: " + userId);
+        
+        try {
+            Team team = teamRepository.findByIdWithDetails(teamId)
+                .orElseThrow(() -> new RuntimeException("Team not found"));
+            
+            System.out.println("Team found: " + team.getName());
+            System.out.println("Current members count: " + team.getMembers().size());
 
-        User user = team.getMembers().stream()
-            .filter(m -> m.getId().equals(userId))
-            .findFirst()
-            .orElseThrow(() -> new RuntimeException("User is not a member of this team"));
+            User user = team.getMembers().stream()
+                .filter(m -> m.getId().equals(userId))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("User is not a member of this team"));
 
-        team.getMembers().remove(user);
-        user.getTeams().remove(team);
+            System.out.println("User found: " + user.getFullName());
 
-        return teamRepository.save(team);
+            team.getMembers().remove(user);
+            user.getTeams().remove(team);
+
+            Team savedTeam = teamRepository.save(team);
+            System.out.println("Team saved with " + savedTeam.getMembers().size() + " members");
+            System.out.println("=== DEBUG: TeamService.removeMemberFromTeam SUCCESS ===");
+            
+            return savedTeam;
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: TeamService.removeMemberFromTeam ERROR ===");
+            System.out.println("Error: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
+        }
     }
 
     public void deleteTeamsByProject(Long projectId) {
@@ -169,5 +233,149 @@ public class TeamService {
             team.getMembers().clear();
         }
         teamRepository.deleteAll(teams);
+    }
+
+    public TeamDTO addMemberToTeamAsDTO(Long teamId, Long userId) {
+        System.out.println("=== DEBUG: TeamService.addMemberToTeamAsDTO START ===");
+        System.out.println("Team ID: " + teamId + ", User ID: " + userId);
+        
+        try {
+            // Validate input parameters
+            if (teamId == null || userId == null) {
+                System.out.println("ERROR: Null parameters - teamId: " + teamId + ", userId: " + userId);
+                throw new RuntimeException("Team ID and User ID cannot be null");
+            }
+            
+            // First, let's check if the team exists
+            System.out.println("Step 1: Checking if team exists...");
+            Optional<Team> teamOpt = teamRepository.findByIdWithFullDetails(teamId);
+            if (teamOpt.isEmpty()) {
+                System.out.println("ERROR: Team not found with ID: " + teamId);
+                throw new RuntimeException("Team not found with ID: " + teamId);
+            }
+            
+            Team team = teamOpt.get();
+            System.out.println("Team found: " + (team.getName() != null ? team.getName() : "NULL NAME"));
+            
+            // Check if project exists
+            System.out.println("Step 2: Checking project...");
+            if (team.getProject() == null) {
+                System.out.println("ERROR: Team has no project");
+                throw new RuntimeException("Team has no associated project");
+            }
+            System.out.println("Project: " + (team.getProject().getTitle() != null ? team.getProject().getTitle() : "NULL TITLE"));
+            
+            // Check if classroom exists
+            System.out.println("Step 3: Checking classroom...");
+            if (team.getProject().getClassRoom() == null) {
+                System.out.println("ERROR: Project has no classroom");
+                throw new RuntimeException("Project has no associated classroom");
+            }
+            System.out.println("Classroom: " + (team.getProject().getClassRoom().getName() != null ? team.getProject().getClassRoom().getName() : "NULL NAME"));
+            
+            // Check classroom students - handle potential null
+            System.out.println("Step 4: Checking classroom students...");
+            Set<User> classroomStudents = team.getProject().getClassRoom().getStudents();
+            if (classroomStudents == null) {
+                System.out.println("ERROR: Classroom students set is null");
+                throw new RuntimeException("Classroom has no students collection");
+            }
+            System.out.println("Classroom students count: " + classroomStudents.size());
+            
+            // Find the specific user
+            System.out.println("Step 5: Looking for user ID " + userId + " in classroom students...");
+            User user = null;
+            int studentCount = 0;
+            for (User student : classroomStudents) {
+                studentCount++;
+                if (student == null) {
+                    System.out.println("  WARNING: Found null student in classroom");
+                    continue;
+                }
+                System.out.println("  Student " + studentCount + ": ID=" + student.getId() + ", Name=" + (student.getFullName() != null ? student.getFullName() : "NULL NAME"));
+                if (student.getId() != null && student.getId().equals(userId)) {
+                    user = student;
+                    break;
+                }
+            }
+            
+            if (user == null) {
+                System.out.println("ERROR: User not found in classroom. User ID: " + userId);
+                System.out.println("Available student IDs: ");
+                for (User student : classroomStudents) {
+                    if (student != null && student.getId() != null) {
+                        System.out.println("  - " + student.getId());
+                    }
+                }
+                throw new RuntimeException("User with ID " + userId + " not found in this classroom");
+            }
+            
+            System.out.println("User found: " + (user.getFullName() != null ? user.getFullName() : "NULL NAME"));
+            
+            // Check if user is already a member - handle potential null members set
+            System.out.println("Step 6: Checking if user is already a member...");
+            Set<User> teamMembers = team.getMembers();
+            if (teamMembers == null) {
+                System.out.println("WARNING: Team members set is null, initializing...");
+                team.setMembers(new HashSet<>());
+                teamMembers = team.getMembers();
+            }
+            
+            if (teamMembers.contains(user)) {
+                System.out.println("ERROR: User is already a member");
+                throw new RuntimeException("User is already a member of this team");
+            }
+            
+            // Add member
+            System.out.println("Step 7: Adding member to team...");
+            teamMembers.add(user);
+            
+            // Handle bidirectional relationship - check if user.teams is null
+            Set<Team> userTeams = user.getTeams();
+            if (userTeams == null) {
+                System.out.println("WARNING: User teams set is null, initializing...");
+                user.setTeams(new HashSet<>());
+                userTeams = user.getTeams();
+            }
+            userTeams.add(team);
+            
+            // Save team
+            System.out.println("Step 8: Saving team...");
+            Team savedTeam = teamRepository.save(team);
+            System.out.println("Team saved successfully with " + savedTeam.getMembers().size() + " members");
+            
+            // Create DTO with null checks
+            System.out.println("Step 9: Creating DTO...");
+            TeamDTO dto = new TeamDTO(savedTeam);
+            System.out.println("DTO created successfully");
+            System.out.println("=== DEBUG: TeamService.addMemberToTeamAsDTO SUCCESS ===");
+            return dto;
+            
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: TeamService.addMemberToTeamAsDTO ERROR ===");
+            System.out.println("Error type: " + e.getClass().getSimpleName());
+            System.out.println("Error message: " + e.getMessage());
+            if (e.getCause() != null) {
+                System.out.println("Root cause: " + e.getCause().getClass().getSimpleName() + " - " + e.getCause().getMessage());
+            }
+            e.printStackTrace();
+            throw e;
+        }
+    }
+
+    public TeamDTO removeMemberFromTeamAsDTO(Long teamId, Long userId) {
+        System.out.println("=== DEBUG: TeamService.removeMemberFromTeamAsDTO START ===");
+        
+        try {
+            Team team = removeMemberFromTeam(teamId, userId);
+            TeamDTO dto = new TeamDTO(team);
+            System.out.println("DTO created successfully");
+            System.out.println("=== DEBUG: TeamService.removeMemberFromTeamAsDTO SUCCESS ===");
+            return dto;
+        } catch (Exception e) {
+            System.out.println("=== DEBUG: TeamService.removeMemberFromTeamAsDTO ERROR ===");
+            e.printStackTrace();
+            throw e;
+        }
     }
 }
